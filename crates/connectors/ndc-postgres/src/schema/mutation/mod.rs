@@ -35,5 +35,8 @@ pub fn to_procedure(
         mutation::generate::Mutation::V2(mutation::v2::Mutation::UpdateMutation(update)) => {
             v2::update_to_procedure(name, update, object_types, scalar_types)
         }
+        mutation::generate::Mutation::V2(mutation::v2::Mutation::Upsert(upsert)) => {
+            v2::upsert_to_procedure(name, upsert, object_types, scalar_types)
+        }
     }
 }

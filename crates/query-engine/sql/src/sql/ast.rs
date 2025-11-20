@@ -61,7 +61,31 @@ pub struct Insert {
     pub table: TableName,
     pub columns: Option<Vec<ColumnName>>,
     pub from: InsertFrom,
+    pub on_conflict: Option<OnConflict>,
     pub returning: Returning,
+}
+
+/// ON CONFLICT clause for INSERT statements
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnConflict {
+    pub conflict_target: ConflictTarget,
+    pub action: ConflictAction,
+}
+
+/// Target of the ON CONFLICT clause
+#[derive(Debug, Clone, PartialEq)]
+pub enum ConflictTarget {
+    Columns(Vec<ColumnName>),
+}
+
+/// Action to take on conflict
+#[derive(Debug, Clone, PartialEq)]
+pub enum ConflictAction {
+    DoNothing,
+    DoUpdate {
+        set: BTreeMap<ColumnName, MutationValueExpression>,
+        where_: Option<Where>,
+    },
 }
 
 /// Source from which values would be inserted.

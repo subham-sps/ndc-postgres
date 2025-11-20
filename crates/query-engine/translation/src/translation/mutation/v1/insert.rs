@@ -95,6 +95,7 @@ pub fn translate(
         table: mutation.table_name.clone(),
         columns: Some(columns),
         from: sql::ast::InsertFrom::Values(vec![values]),
+        on_conflict: None,
         // RETURNING *, true
         returning: sql::ast::Returning(sql::ast::SelectList::SelectListComposite(
             Box::new(sql::ast::SelectList::SelectStar),

@@ -244,6 +244,7 @@ pub fn translate(
         table: mutation.table_name.clone(),
         columns,
         from,
+        on_conflict: None,
         returning: sql::ast::Returning(sql::ast::SelectList::SelectListComposite(
             Box::new(sql::ast::SelectList::SelectStar),
             Box::new(sql::ast::SelectList::SelectList(vec![(

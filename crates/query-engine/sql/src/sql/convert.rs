@@ -166,6 +166,11 @@ impl Insert {
 
         self.from.to_sql(sql);
 
+        if let Some(on_conflict) = &self.on_conflict {
+            sql.append_syntax(" ");
+            on_conflict.to_sql(sql);
+        }
+
         sql.append_syntax(" ");
 
         self.returning.to_sql(sql);
@@ -192,6 +197,59 @@ impl InsertFrom {
                     if index < (values.len() - 1) {
                         sql.append_syntax(", ");
                     }
+                }
+            }
+        }
+    }
+}
+
+impl OnConflict {
+    pub fn to_sql(&self, sql: &mut SQL) {
+        sql.append_syntax("ON CONFLICT ");
+        self.conflict_target.to_sql(sql);
+        sql.append_syntax(" ");
+        self.action.to_sql(sql);
+    }
+}
+
+impl ConflictTarget {
+    pub fn to_sql(&self, sql: &mut SQL) {
+        match self {
+            ConflictTarget::Columns(columns) => {
+                sql.append_syntax("(");
+                for (index, column) in columns.iter().enumerate() {
+                    column.to_sql(sql);
+                    if index < (columns.len() - 1) {
+                        sql.append_syntax(", ");
+                    }
+                }
+                sql.append_syntax(")");
+            }
+        }
+    }
+}
+
+impl ConflictAction {
+    pub fn to_sql(&self, sql: &mut SQL) {
+        match self {
+            ConflictAction::DoNothing => {
+                sql.append_syntax("DO NOTHING");
+            }
+            ConflictAction::DoUpdate { set, where_ } => {
+                sql.append_syntax("DO UPDATE SET ");
+
+                for (index, (column, expression)) in set.iter().enumerate() {
+                    column.to_sql(sql);
+                    sql.append_syntax(" = ");
+                    expression.to_sql(sql);
+                    if index < (set.len() - 1) {
+                        sql.append_syntax(", ");
+                    }
+                }
+
+                if let Some(where_clause) = where_ {
+                    sql.append_syntax(" ");
+                    where_clause.to_sql(sql);
                 }
             }
         }

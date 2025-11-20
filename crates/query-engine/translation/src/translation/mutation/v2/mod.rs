@@ -52,6 +52,7 @@ pub mod generate;
 pub mod insert;
 pub mod translate;
 pub mod update;
+pub mod upsert;
 
 pub use generate::{generate, Mutation};
 pub use translate::translate;

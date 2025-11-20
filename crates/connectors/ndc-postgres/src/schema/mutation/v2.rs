@@ -230,3 +230,141 @@ pub fn insert_to_procedure(
         scalar_types,
     )
 }
+
+/// Given an v2 `UpsertMutation`, turn it into a `ProcedureInfo` to be output in the schema.
+pub fn upsert_to_procedure(
+    procedure_name: &models::ProcedureName,
+    upsert: &mutation::v2::upsert::UpsertMutation,
+    object_types: &mut BTreeMap<models::ObjectTypeName, models::ObjectType>,
+    scalar_types: &mut BTreeMap<models::ScalarTypeName, models::ScalarType>,
+) -> models::ProcedureInfo {
+    let mut arguments = BTreeMap::new();
+
+    // objects argument - array of objects to upsert.
+    let object_type = make_insert_objects_type(&upsert.columns);
+    let object_name: models::ObjectTypeName = format!("{procedure_name}_object").into();
+    object_types.insert(object_name.clone(), object_type);
+
+    arguments.insert(
+        upsert.objects_argument_name.clone(),
+        models::ArgumentInfo {
+            argument_type: models::Type::Array {
+                element_type: Box::new(models::Type::Named {
+                    name: object_name.as_str().into(),
+                }),
+            },
+            description: None,
+        },
+    );
+
+    // by columns arguments (key columns for conflict detection).
+    for by_column in &upsert.by_columns {
+        arguments.insert(
+            format!("{}{}", upsert.columns_prefix, by_column.name).into(),
+            models::ArgumentInfo {
+                argument_type: column_to_type(by_column),
+                description: by_column.description.clone(),
+            },
+        );
+    }
+
+    // pre check argument.
+    arguments.insert(
+        upsert.pre_check.argument_name.clone(),
+        models::ArgumentInfo {
+            argument_type: models::Type::Nullable {
+                underlying_type: Box::new(models::Type::Predicate {
+                    object_type_name: upsert.collection_name.as_str().into(),
+                }),
+            },
+            description: Some(upsert.pre_check.description.clone()),
+        },
+    );
+
+    // post check argument.
+    arguments.insert(
+        upsert.post_check.argument_name.clone(),
+        models::ArgumentInfo {
+            argument_type: models::Type::Nullable {
+                underlying_type: Box::new(models::Type::Predicate {
+                    object_type_name: upsert.collection_name.as_str().into(),
+                }),
+            },
+            description: Some(upsert.post_check.description.clone()),
+        },
+    );
+
+    // update columns argument - similar to update mutation.
+    // Is of the form update_columns: { <column_name>: { <operation>: <value> }, ... }.
+    let mut fields = BTreeMap::new();
+
+    // Make an object type for each column's update object.
+    for (column_name, column_info) in &upsert.columns {
+        // Add the column if it is not generated.
+        if let Some((object_name, object_type)) =
+            make_update_column_type(&upsert.collection_name, column_name, column_info)
+        {
+            // add to object types
+            object_types.insert(object_name.clone(), object_type.clone());
+            // Remember for the update_columns type
+            fields.insert(
+                column_name.clone(),
+                models::ObjectField {
+                    description: Some(format!(
+                        "Update the '{column_name}' column in the '{}' collection.",
+                        upsert.collection_name
+                    )),
+                    // We can not specify these.
+                    r#type: models::Type::Nullable {
+                        underlying_type: Box::new(models::Type::Named {
+                            name: object_name.as_str().into(),
+                        }),
+                    },
+                    arguments: BTreeMap::new(),
+                },
+            );
+        }
+    }
+
+    // Create the update columns object type.
+    let update_columns_object_type_name: models::ObjectTypeName = format!(
+        "{procedure_name}_{}",
+        upsert.update_columns_argument_name
+    )
+    .into();
+
+    object_types.insert(
+        update_columns_object_type_name.clone(),
+        models::ObjectType {
+            description: Some(format!(
+                "Update the columns of the '{}' collection",
+                upsert.collection_name
+            )),
+            fields,
+            foreign_keys: BTreeMap::new(),
+        },
+    );
+
+    // Insert the update columns argument.
+    arguments.insert(
+        upsert.update_columns_argument_name.clone(),
+        models::ArgumentInfo {
+            argument_type: models::Type::Named {
+                name: update_columns_object_type_name.as_str().into(),
+            },
+            description: None,
+        },
+    );
+
+    // Make a type for the procedure.
+    make_procedure_type(
+        procedure_name.clone(),
+        Some(upsert.description.to_string()),
+        arguments,
+        models::Type::Named {
+            name: upsert.collection_name.as_str().into(),
+        },
+        object_types,
+        scalar_types,
+    )
+}

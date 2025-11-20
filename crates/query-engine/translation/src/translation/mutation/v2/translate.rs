@@ -71,6 +71,18 @@ pub fn translate(
                 check_constraint_alias,
             )
         }
+        super::generate::Mutation::Upsert(upsert) => {
+            let (insert, check_constraint_alias) =
+                super::upsert::translate(env, state, &upsert, arguments)?;
+
+            let return_collection = upsert.collection_name.clone();
+
+            (
+                return_collection,
+                sql::ast::CTExpr::Insert(insert),
+                check_constraint_alias,
+            )
+        }
     })
 }
 
@@ -84,7 +96,7 @@ fn lookup_generated_mutation(
     // this means we generate them on every mutation request
     // i don't think this is optimal but I'd like to get this working before working out
     // where best to store these
-    let generated = super::generate::generate(&env.metadata.tables, mutations_prefix);
+    let generated = super::generate::generate(&env.metadata, mutations_prefix);
 
     generated
         .get(procedure_name)
